@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Instagram, MapPin, MessageCircle } from "lucide-react";
-import { STORE_CONFIG } from "@/config/store.config";
+import { StoreBrandLogo } from "@/components/admin/StoreBrandLogo";
+import { STORE_CONFIG, getPhysicalStore, hasActivePhysicalStore } from "@/config/store.config";
 import { buildWhatsAppDirectUrl } from "@/lib/cart-utils";
 
 interface FooterProps {
@@ -8,29 +9,21 @@ interface FooterProps {
 }
 
 export function Footer({ onSelectQuickNav }: FooterProps) {
+  const showPhysicalStore = hasActivePhysicalStore();
+  const ps = getPhysicalStore();
+  const addressText = [ps.address, ps.cityState].filter(Boolean).join(", ");
+
   return (
     <footer className="border-t border-border bg-card">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:py-14">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-3">
           <div>
             <div className="flex items-center gap-3">
-              <img
-                src={STORE_CONFIG.logoUrl}
-                alt={`Logo ${STORE_CONFIG.name}`}
-                className="h-12 w-12 shrink-0 rounded-full object-contain"
-              />
-              <div>
-                <p className="font-display text-2xl font-bold tracking-[0.22em] text-foreground uppercase">
-                  {STORE_CONFIG.name}
-                </p>
-                <p className="text-xs tracking-wider text-muted-foreground uppercase">
-                  Dark Streetwear &amp; Urban Luxury
-                </p>
-              </div>
+              <StoreBrandLogo compact />
             </div>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground">
-              Boutique masculina de moda urbana, grifes selecionadas e tênis de performance em{" "}
-              {STORE_CONFIG.physicalStore.cityState}.
+              Boutique masculina de moda urbana, grifes selecionadas e peças com identidade
+              {ps.cityState ? ` em ${ps.cityState}` : ""}.
             </p>
           </div>
 
@@ -72,18 +65,20 @@ export function Footer({ onSelectQuickNav }: FooterProps) {
                   onClick={() => onSelectQuickNav("grifes")}
                   className="transition-colors hover:text-primary"
                 >
-                  Tênis &amp; Grifes
+                  Destaques
                 </button>
               </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onSelectQuickNav("loja")}
-                  className="transition-colors hover:text-primary"
-                >
-                  Loja Física
-                </button>
-              </li>
+              {showPhysicalStore && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onSelectQuickNav("loja")}
+                    className="transition-colors hover:text-primary"
+                  >
+                    Loja Física
+                  </button>
+                </li>
+              )}
             </ul>
           </div>
 
@@ -92,34 +87,38 @@ export function Footer({ onSelectQuickNav }: FooterProps) {
               Contato &amp; Endereço
             </h3>
             <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
-              <li>
-                <a
-                  href={STORE_CONFIG.instagramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2.5 transition-colors hover:text-primary"
-                >
-                  <Instagram className="h-4 w-4 shrink-0 text-primary" />
-                  <span>Instagram {STORE_CONFIG.instagramHandle}</span>
-                </a>
-              </li>
-              <li>
-                <a
-                  href={buildWhatsAppDirectUrl()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2.5 transition-colors hover:text-primary"
-                >
-                  <MessageCircle className="h-4 w-4 shrink-0 text-primary" />
-                  <span>WhatsApp {STORE_CONFIG.whatsappDisplay}</span>
-                </a>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <span>
-                  {STORE_CONFIG.physicalStore.address}, {STORE_CONFIG.physicalStore.cityState}
-                </span>
-              </li>
+              {STORE_CONFIG.instagramUrl && (
+                <li>
+                  <a
+                    href={STORE_CONFIG.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2.5 transition-colors hover:text-primary"
+                  >
+                    <Instagram className="h-4 w-4 shrink-0 text-primary" />
+                    <span>Instagram {STORE_CONFIG.instagramHandle || STORE_CONFIG.name}</span>
+                  </a>
+                </li>
+              )}
+              {STORE_CONFIG.whatsapp && (
+                <li>
+                  <a
+                    href={buildWhatsAppDirectUrl()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2.5 transition-colors hover:text-primary"
+                  >
+                    <MessageCircle className="h-4 w-4 shrink-0 text-primary" />
+                    <span>WhatsApp {STORE_CONFIG.whatsappDisplay || STORE_CONFIG.whatsapp}</span>
+                  </a>
+                </li>
+              )}
+              {showPhysicalStore && addressText && (
+                <li className="flex items-start gap-2.5">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <span>{addressText}</span>
+                </li>
+              )}
             </ul>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import { Check, MessageCircle, Minus, Plus, ShoppingBag, Tag, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Sheet,
@@ -8,7 +8,12 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { STORE_CONFIG } from "@/config/store.config";
+import {
+  STORE_CONFIG,
+  getPhysicalStore,
+  getStoreCoupons,
+  hasActivePhysicalStore,
+} from "@/config/store.config";
 import {
   buildWhatsAppOrderUrl,
   calculateCartTotals,
@@ -16,11 +21,13 @@ import {
   type CartItem,
   type DeliveryMethod,
 } from "@/lib/cart-utils";
+import type { Coupon } from "@/types";
 
 interface CartDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   items: CartItem[];
+  coupons?: Coupon[];
   onUpdateQuantity: (productId: string, size: string, delta: number) => void;
   onRemoveItem: (productId: string, size: string) => void;
 }
@@ -29,17 +36,34 @@ export function CartDrawer({
   open,
   onOpenChange,
   items,
+  coupons = [],
   onUpdateQuantity,
   onRemoveItem,
 }: CartDrawerProps) {
+  const storeHasPhysical = hasActivePhysicalStore();
+  const physicalStore = getPhysicalStore();
+  const safeItems = Array.isArray(items) ? items : [];
+  const safeCoupons = Array.isArray(coupons) ? coupons : [];
+
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
-  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>("retirada");
+  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>(() =>
+    storeHasPhysical ? "retirada" : "entrega",
+  );
   const [customerName, setCustomerName] = useState("");
   const [notes, setNotes] = useState("");
   const [nameError, setNameError] = useState(false);
 
-  const totals = calculateCartTotals(items, appliedCoupon);
+  useEffect(() => {
+    if (!storeHasPhysical && deliveryMethod === "retirada") {
+      setDeliveryMethod("entrega");
+    }
+  }, [storeHasPhysical, deliveryMethod]);
+
+  const totals = calculateCartTotals(safeItems, appliedCoupon, safeCoupons);
+
+  const defaultCouponHint =
+    safeCoupons[0]?.code || Object.keys(getStoreCoupons())[0] || "CUPOM";
 
   const handleApplyCoupon = () => {
     const code = couponInput.trim().toUpperCase();
@@ -47,33 +71,35 @@ export function CartDrawer({
       toast.error("Digite um código de cupom.");
       return;
     }
-    if (code === STORE_CONFIG.announcement.couponCode) {
-      setAppliedCoupon(code);
-      toast.success(
-        `Cupom ${code} aplicado! ${STORE_CONFIG.announcement.discountPercent}% OFF garantido.`,
-      );
-    } else {
+    const result = calculateCartTotals(safeItems, code, safeCoupons);
+    if (result.error) {
       setAppliedCoupon("");
-      toast.error(`Cupom inválido. Tente ${STORE_CONFIG.announcement.couponCode}.`);
+      toast.error(result.error);
+      return;
+    }
+    if (result.couponApplied) {
+      setAppliedCoupon(result.appliedCode);
+      toast.success(`Cupom ${result.appliedCode} aplicado (${result.couponLabel})!`);
     }
   };
 
   const handleCheckoutWhatsApp = () => {
-    if (items.length === 0) return;
+    if (safeItems.length === 0) return;
     if (!customerName.trim()) {
       setNameError(true);
       toast.error("Informe seu nome para enviar o pedido no WhatsApp.");
       return;
     }
     const url = buildWhatsAppOrderUrl({
-      items,
+      items: safeItems,
       customerName,
-      deliveryMethod,
+      deliveryMethod: storeHasPhysical ? deliveryMethod : "entrega",
       notes,
       couponCode: appliedCoupon,
+      availableCoupons: safeCoupons,
     });
     window.open(url, "_blank", "noopener,noreferrer");
-    toast.success("Redirecionando seu pedido para o WhatsApp da Vivaz!");
+    toast.success(`Redirecionando seu pedido para o WhatsApp da ${STORE_CONFIG.name}!`);
   };
 
   return (
@@ -92,7 +118,7 @@ export function CartDrawer({
           </SheetDescription>
         </SheetHeader>
 
-        {items.length === 0 ? (
+        {safeItems.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
             <ShoppingBag className="h-12 w-12 text-muted-foreground/40" />
             <p className="mt-4 font-display text-lg font-semibold tracking-wide text-foreground uppercase">
@@ -105,13 +131,17 @@ export function CartDrawer({
         ) : (
           <div className="flex flex-1 flex-col overflow-y-auto">
             <ul className="divide-y divide-border px-5">
-              {items.map((item) => (
+              {safeItems.map((item) => (
                 <li key={`${item.productId}-${item.size}`} className="flex gap-3.5 py-4">
-                  <img
-                    src={item.image}
-                    alt={item.name}
-                    className="h-20 w-16 shrink-0 rounded border border-border object-cover"
-                  />
+                  {item.image ? (
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      className="h-20 w-16 shrink-0 rounded border border-border object-cover"
+                    />
+                  ) : (
+                    <div className="h-20 w-16 shrink-0 rounded border border-border bg-muted" />
+                  )}
                   <div className="flex min-w-0 flex-1 flex-col justify-between">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -119,7 +149,10 @@ export function CartDrawer({
                           {item.name}
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          Tam: <span className="font-semibold text-foreground">{item.size}</span>
+                          Tam:{" "}
+                          <span className="font-semibold text-foreground">
+                            {item.size || "Único"}
+                          </span>
                         </p>
                       </div>
                       <button
@@ -179,7 +212,7 @@ export function CartDrawer({
                     type="text"
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value)}
-                    placeholder={STORE_CONFIG.announcement.couponCode}
+                    placeholder={defaultCouponHint}
                     className="h-10 min-w-0 flex-1 rounded-md border border-border bg-card px-3 text-sm text-foreground uppercase placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                   />
                   <button
@@ -193,46 +226,48 @@ export function CartDrawer({
                 {totals.couponApplied && (
                   <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-primary">
                     <Check className="h-3.5 w-3.5" />
-                    Cupom {totals.appliedCode} ativo (-{STORE_CONFIG.announcement.discountPercent}%)
+                    Cupom {totals.appliedCode} ativo ({totals.couponLabel})
                   </p>
                 )}
               </div>
 
-              <div>
-                <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                  Recebimento
-                </p>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryMethod("retirada")}
-                    className={`rounded-md border px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
-                      deliveryMethod === "retirada"
-                        ? "border-primary bg-primary/15 text-foreground"
-                        : "border-border bg-card text-muted-foreground hover:border-primary/40"
-                    }`}
-                  >
-                    Retirar na Loja
-                    <span className="mt-0.5 block text-[10px] font-normal text-muted-foreground">
-                      {STORE_CONFIG.physicalStore.neighborhood}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryMethod("entrega")}
-                    className={`rounded-md border px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
-                      deliveryMethod === "entrega"
-                        ? "border-primary bg-primary/15 text-foreground"
-                        : "border-border bg-card text-muted-foreground hover:border-primary/40"
-                    }`}
-                  >
-                    Entrega
-                    <span className="mt-0.5 block text-[10px] font-normal text-muted-foreground">
-                      Combinar frete
-                    </span>
-                  </button>
+              {storeHasPhysical && (
+                <div>
+                  <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                    Recebimento
+                  </p>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryMethod("retirada")}
+                      className={`rounded-md border px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
+                        deliveryMethod === "retirada"
+                          ? "border-primary bg-primary/15 text-foreground"
+                          : "border-border bg-card text-muted-foreground hover:border-primary/40"
+                      }`}
+                    >
+                      Retirar na Loja
+                      <span className="mt-0.5 block truncate text-[10px] font-normal text-muted-foreground">
+                        {physicalStore.neighborhood || physicalStore.cityState || "Sem frete"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryMethod("entrega")}
+                      className={`rounded-md border px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
+                        deliveryMethod === "entrega"
+                          ? "border-primary bg-primary/15 text-foreground"
+                          : "border-border bg-card text-muted-foreground hover:border-primary/40"
+                      }`}
+                    >
+                      Entrega
+                      <span className="mt-0.5 block text-[10px] font-normal text-muted-foreground">
+                        Combinar frete
+                      </span>
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="space-y-3">
                 <div>

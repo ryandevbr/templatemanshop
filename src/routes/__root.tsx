@@ -9,12 +9,18 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "../components/ui/sonner";
 import { VivazSplashScreen } from "../components/VivazSplashScreen";
 import { STORE_CONFIG } from "../config/store.config";
+import { AuthProvider } from "../lib/auth-context";
+import { applyStoreTheme, buildRootThemeCss } from "../lib/store-theme";
+
+if (typeof document !== "undefined") {
+  applyStoreTheme(STORE_CONFIG.theme, STORE_CONFIG.name);
+}
 
 function NotFoundComponent() {
   return (
@@ -82,7 +88,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "Boutique masculina de moda urbana, grifes selecionadas, camisetas com identidade e tênis de molas em Timóteo - MG.",
+          STORE_CONFIG.hero?.subtitle ||
+          "Boutique masculina de moda urbana, grifes selecionadas, camisetas com identidade e tênis de molas.",
       },
       { name: "author", content: STORE_CONFIG.name },
       { property: "og:locale", content: "pt_BR" },
@@ -90,7 +97,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         property: "og:description",
         content:
-          "Boutique masculina de moda urbana, grifes selecionadas, camisetas com identidade e tênis de molas em Timóteo - MG.",
+          STORE_CONFIG.hero?.subtitle ||
+          "Boutique masculina de moda urbana, grifes selecionadas, camisetas com identidade e tênis de molas.",
       },
       { property: "og:type", content: "website" },
       { property: "og:image", content: "/og-image.jpg" },
@@ -122,6 +130,10 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="pt-BR" className="dark">
       <head>
         <HeadContent />
+        <style
+          id="store-theme-vars"
+          dangerouslySetInnerHTML={{ __html: buildRootThemeCss(STORE_CONFIG.theme) }}
+        />
       </head>
       <body>
         {children}
@@ -136,13 +148,23 @@ function RootComponent() {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
-  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isAdminOrLoginRoute =
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === "/login" ||
+    pathname.startsWith("/login/");
+
+  useEffect(() => {
+    applyStoreTheme(STORE_CONFIG.theme, STORE_CONFIG.name);
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
-      {!isAdminRoute && <VivazSplashScreen />}
-      <Outlet />
-      <Toaster position="bottom-left" theme="dark" richColors />
+      <AuthProvider>
+        {!isAdminOrLoginRoute && <VivazSplashScreen />}
+        <Outlet />
+        <Toaster position="bottom-left" theme="dark" richColors />
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

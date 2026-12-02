@@ -1,32 +1,25 @@
 import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { useState } from "react";
-import { STORE_CONFIG } from "@/config/store.config";
+import { StoreBrandLogo } from "@/components/admin/StoreBrandLogo";
+import { STORE_CONFIG, hasActivePhysicalStore } from "@/config/store.config";
+import type { StoreAnnouncement } from "@/types";
 
 interface HeaderProps {
   cartCount: number;
   favoritesCount: number;
   showingFavoritesOnly: boolean;
+  announcement?: StoreAnnouncement | undefined;
   onToggleFavoritesOnly: () => void;
   onOpenCart: () => void;
   onFocusSearch: () => void;
   onSelectQuickNav: (section: "inicio" | "drop" | "catalogo" | "grifes" | "loja") => void;
 }
 
-const NAV_ITEMS: Array<{
-  id: "inicio" | "drop" | "catalogo" | "grifes" | "loja";
-  label: string;
-}> = [
-  { id: "inicio", label: "Início" },
-  { id: "drop", label: "Drop & Lançamentos" },
-  { id: "catalogo", label: "Catálogo" },
-  { id: "grifes", label: "Tênis & Grifes" },
-  { id: "loja", label: "Loja Física" },
-];
-
 export function Header({
   cartCount,
   favoritesCount,
   showingFavoritesOnly,
+  announcement,
   onToggleFavoritesOnly,
   onOpenCart,
   onFocusSearch,
@@ -34,22 +27,33 @@ export function Header({
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const showPhysicalStore = hasActivePhysicalStore();
+  const navItems: Array<{
+    id: "inicio" | "drop" | "catalogo" | "grifes" | "loja";
+    label: string;
+  }> = [
+    { id: "inicio", label: "Início" },
+    { id: "drop", label: "Drop & Lançamentos" },
+    { id: "catalogo", label: "Catálogo" },
+    { id: "grifes", label: "Destaques" },
+    ...(showPhysicalStore ? [{ id: "loja" as const, label: "Loja Física" }] : []),
+  ];
+
   const handleNavClick = (id: "inicio" | "drop" | "catalogo" | "grifes" | "loja") => {
     setMobileMenuOpen(false);
     onSelectQuickNav(id);
   };
 
+  const announcementActive = announcement ? announcement.active : Boolean(STORE_CONFIG.defaultAnnouncement);
+  const announcementText = (announcement ? announcement.text : STORE_CONFIG.defaultAnnouncement)?.trim();
+
   return (
     <>
-      <div className="bg-primary px-4 py-2 text-center text-[11px] font-semibold tracking-widest text-primary-foreground uppercase sm:text-xs">
-        <span className="inline-flex flex-wrap items-center justify-center gap-x-1.5">
-          <span>🔥 NOVO DROP DISPONÍVEL · USE O CUPOM</span>
-          <strong className="rounded bg-background/25 px-1.5 py-0.5 font-bold tracking-wider">
-            {STORE_CONFIG.announcement.couponCode}
-          </strong>
-          <span>E GANHE {STORE_CONFIG.announcement.discountPercent}% OFF NA PRIMEIRA COMPRA</span>
-        </span>
-      </div>
+      {announcementActive && announcementText && (
+        <div className="bg-primary px-4 py-2 text-center text-[11px] font-semibold tracking-widest text-primary-foreground uppercase sm:text-xs">
+          <span>{announcementText}</span>
+        </div>
+      )}
 
       <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
         <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:px-6 lg:flex lg:justify-between">
@@ -69,19 +73,12 @@ export function Header({
               className="flex min-w-0 items-center gap-2.5 text-left"
               aria-label={`${STORE_CONFIG.name} — Início`}
             >
-              <img
-                src={STORE_CONFIG.logoUrl}
-                alt={`Logo ${STORE_CONFIG.name}`}
-                className="h-11 w-11 shrink-0 rounded-full object-contain sm:h-12 sm:w-12"
-              />
-              <span className="truncate font-display text-xl font-bold tracking-[0.22em] text-foreground uppercase sm:text-2xl">
-                {STORE_CONFIG.name}
-              </span>
+              <StoreBrandLogo compact />
             </button>
           </div>
 
           <nav className="hidden items-center gap-7 lg:flex" aria-label="Navegação principal">
-            {NAV_ITEMS.map((item) => (
+            {navItems.map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -116,7 +113,7 @@ export function Header({
             >
               <Heart className={`h-4 w-4 ${showingFavoritesOnly ? "fill-primary" : ""}`} />
               {favoritesCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-secondary px-1 text-[10px] font-bold text-primary-foreground">
+                <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
                   {favoritesCount}
                 </span>
               )}
@@ -143,7 +140,7 @@ export function Header({
             aria-label="Menu mobile"
           >
             <div className="flex flex-col gap-1">
-              {NAV_ITEMS.map((item) => (
+              {navItems.map((item) => (
                 <button
                   key={item.id}
                   type="button"

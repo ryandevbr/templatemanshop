@@ -8,12 +8,20 @@ import { Header } from "@/components/vivaz/Header";
 import { HeroSection } from "@/components/vivaz/HeroSection";
 import { PhysicalStoreSection } from "@/components/vivaz/PhysicalStoreSection";
 import { ProductDetailModal } from "@/components/vivaz/ProductDetailModal";
-import { STORE_CONFIG } from "@/config/store.config";
-import { INITIAL_PRODUCTS, type Product, type ProductCategory } from "@/data/products";
+import {
+  ACTIVE_STORE_SLUG,
+  MENSWEAR_SIZES,
+  STORE_CONFIG,
+  toggleQuickSize,
+} from "@/config/store.config";
+import { adminProductToStorefront, type Product } from "@/data/products";
 import type { CartItem } from "@/lib/cart-utils";
+import { applyStoreTheme } from "@/lib/store-theme";
+import { mergeOptionValues, useCatalogOptions } from "@/services/catalogOptionsService";
+import { useStore } from "@/services/storeService";
 
-const CART_STORAGE_KEY = `${STORE_CONFIG.slug}_cart_v1`;
-const FAVORITES_STORAGE_KEY = `${STORE_CONFIG.slug}_favorites_v1`;
+const CART_STORAGE_KEY = `${ACTIVE_STORE_SLUG}_cart_v1`;
+const FAVORITES_STORAGE_KEY = `${ACTIVE_STORE_SLUG}_favorites_v1`;
 
 interface HomeSearch {
   produto?: string;
@@ -26,11 +34,12 @@ export const Route = createFileRoute("/")({
   },
   head: () => ({
     meta: [
-      { title: `${STORE_CONFIG.name} — Streetwear & Moda Masculina em Timóteo` },
+      { title: `${STORE_CONFIG.name} — Streetwear & Moda Masculina` },
       {
         name: "description",
         content:
-          "Boutique masculina de moda urbana, camisetas oversized de atitude, grifes selecionadas e tênis de molas. Peça pelo WhatsApp ou retire em Cachoeira do Vale.",
+          STORE_CONFIG.hero?.subtitle ||
+          "Boutique masculina de moda urbana, camisetas oversized de atitude, grifes selecionadas e tênis de molas.",
       },
       {
         property: "og:title",
@@ -39,6 +48,7 @@ export const Route = createFileRoute("/")({
       {
         property: "og:description",
         content:
+          STORE_CONFIG.hero?.subtitle ||
           "Grifes selecionadas, camisetas com identidade e tênis de molas que impõem respeito.",
       },
       { property: "og:type", content: "website" },
@@ -55,7 +65,10 @@ function VivazStorePage() {
   const navigate = useNavigate({ from: "/" });
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [selectedCategory, setSelectedCategory] = useState<ProductCategory>("Todos");
+  const { data: storeData, loading: storeLoading } = useStore({ scope: "public" });
+  const { categoryNames } = useCatalogOptions({ autoSeed: false });
+
+  const [selectedCategory, setSelectedCategory] = useState<string>("Todos");
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showingFavoritesOnly, setShowingFavoritesOnly] = useState(false);
@@ -64,6 +77,10 @@ function VivazStorePage() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [storageReady, setStorageReady] = useState(false);
+
+  useEffect(() => {
+    applyStoreTheme(STORE_CONFIG.theme, STORE_CONFIG.name);
+  }, []);
 
   useEffect(() => {
     try {
@@ -101,30 +118,69 @@ function VivazStorePage() {
     }
   }, [favorites, storageReady]);
 
+  const products = useMemo<Product[]>(() => {
+    const raw = Array.isArray(storeData?.products) ? storeData.products : [];
+    return raw.map((item) => adminProductToStorefront(item));
+  }, [storeData?.products]);
+
+  const banners = useMemo(() => {
+    return Array.isArray(storeData?.banners) ? storeData.banners : [];
+  }, [storeData?.banners]);
+
+  const coupons = useMemo(() => {
+    return Array.isArray(storeData?.coupons)
+      ? storeData.coupons.filter((c) => Boolean(c && c.active))
+      : [];
+  }, [storeData?.coupons]);
+
+  const categories = useMemo<string[]>(() => {
+    const fromProducts = products.map((p) => p.category).filter(Boolean);
+    const safeCatalogCategories = Array.isArray(categoryNames) ? categoryNames : [];
+    const merged = mergeOptionValues(fromProducts, safeCatalogCategories);
+    return ["Todos", ...merged.filter((item) => item.toLowerCase() !== "todos")];
+  }, [products, categoryNames]);
+
+  const availableSizes = useMemo<readonly string[]>(() => {
+    const allSizes = new Set<string>();
+    for (const product of products) {
+      for (const s of Array.isArray(product.sizes) ? product.sizes : []) {
+        if (s) allSizes.add(s);
+      }
+    }
+    if (allSizes.size === 0) return MENSWEAR_SIZES;
+    let ordered: string[] = [];
+    for (const size of allSizes) {
+      ordered = toggleQuickSize(ordered, size);
+    }
+    return ordered;
+  }, [products]);
+
   useEffect(() => {
-    if (!sharedProductId) return;
-    const found = INITIAL_PRODUCTS.find((p) => p.id === sharedProductId);
+    if (!sharedProductId || products.length === 0) return;
+    const found = products.find((p) => p.id === sharedProductId);
     if (found) {
       setActiveProduct(found);
     }
-  }, [sharedProductId]);
+  }, [sharedProductId, products]);
 
   const filteredProducts = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
-    return INITIAL_PRODUCTS.filter((product) => {
+    return products.filter((product) => {
       if (showingFavoritesOnly && !favorites.includes(product.id)) return false;
       if (selectedCategory !== "Todos" && product.category !== selectedCategory) return false;
-      if (selectedSize && !product.sizes.includes(selectedSize)) return false;
+      if (selectedSize && !(Array.isArray(product.sizes) && product.sizes.includes(selectedSize))) {
+        return false;
+      }
       if (normalizedQuery) {
-        const haystack = `${product.name} ${product.brand} ${product.category}`.toLowerCase();
+        const haystack = `${product.name} ${product.brand} ${product.category} ${product.material}`.toLowerCase();
         if (!haystack.includes(normalizedQuery)) return false;
       }
       return true;
     });
-  }, [selectedCategory, selectedSize, searchQuery, showingFavoritesOnly, favorites]);
+  }, [products, selectedCategory, selectedSize, searchQuery, showingFavoritesOnly, favorites]);
 
   const cartCount = useMemo(
-    () => cart.reduce((total, item) => total + item.quantity, 0),
+    () => cart.reduce((total, item) => total + (Number(item.quantity) || 0), 0),
     [cart],
   );
 
@@ -146,11 +202,32 @@ function VivazStorePage() {
     setSelectedSize(null);
     setSearchQuery("");
     if (section === "drop") {
-      setSelectedCategory("Camisetas Frases");
+      const dropCat = categories.find((c) => /drop|lan[cç]amento|camiseta/i.test(c));
+      setSelectedCategory(dropCat ?? "Todos");
     } else if (section === "grifes") {
-      setSelectedCategory("Grifes (Nike / Lacoste / Hilfiger)");
+      const grifeCat = categories.find((c) => /grife|t[eê]nis|destaque/i.test(c));
+      setSelectedCategory(grifeCat ?? "Todos");
     } else {
       setSelectedCategory("Todos");
+    }
+    scrollToElement("catalogo");
+  };
+
+  const handleSelectBannerFilter = (filterValue: string) => {
+    const clean = filterValue.trim();
+    if (!clean) {
+      scrollToElement("catalogo");
+      return;
+    }
+    const matchingCategory = categories.find(
+      (cat) => cat.toLowerCase() === clean.toLowerCase(),
+    );
+    if (matchingCategory) {
+      setSelectedCategory(matchingCategory);
+      setSearchQuery("");
+    } else {
+      setSelectedCategory("Todos");
+      setSearchQuery(clean);
     }
     scrollToElement("catalogo");
   };
@@ -179,11 +256,14 @@ function VivazStorePage() {
   };
 
   const handleAddToCart = (product: Product, size: string) => {
+    const safeSize = size || "Único";
     setCart((prev) => {
-      const existing = prev.find((item) => item.productId === product.id && item.size === size);
+      const existing = prev.find(
+        (item) => item.productId === product.id && item.size === safeSize,
+      );
       if (existing) {
         return prev.map((item) =>
-          item.productId === product.id && item.size === size
+          item.productId === product.id && item.size === safeSize
             ? { ...item, quantity: item.quantity + 1 }
             : item,
         );
@@ -194,14 +274,15 @@ function VivazStorePage() {
           productId: product.id,
           name: product.name,
           brand: product.brand,
-          size,
+          size: safeSize,
           price: product.price,
+          isOnSale: product.isOnSale,
           image: product.images[0] ?? "",
           quantity: 1,
         },
       ];
     });
-    toast.success(`${product.brand} (Tam. ${size}) adicionado à sacola!`);
+    toast.success(`${product.name} (Tam. ${safeSize}) adicionado à sacola!`);
     setCartOpen(true);
   };
 
@@ -218,8 +299,14 @@ function VivazStorePage() {
   };
 
   const handleRemoveItem = (productId: string, size: string) => {
-    setCart((prev) => prev.filter((item) => !(item.productId === productId && item.size === size)));
+    setCart((prev) =>
+      prev.filter((item) => !(item.productId === productId && item.size === size)),
+    );
   };
+
+  const announcementForHeader = storeData?.has_settings_row
+    ? storeData.announcement
+    : undefined;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -227,6 +314,7 @@ function VivazStorePage() {
         cartCount={cartCount}
         favoritesCount={favorites.length}
         showingFavoritesOnly={showingFavoritesOnly}
+        announcement={announcementForHeader}
         onToggleFavoritesOnly={() => {
           setShowingFavoritesOnly((prev) => !prev);
           scrollToElement("catalogo");
@@ -237,10 +325,20 @@ function VivazStorePage() {
       />
 
       <main>
-        <HeroSection onExploreClick={() => handleSelectQuickNav("catalogo")} />
+        <HeroSection
+          banners={banners}
+          promotion={storeData?.promotion ?? null}
+          onExploreClick={() => handleSelectQuickNav("catalogo")}
+          onSelectBannerFilter={handleSelectBannerFilter}
+        />
 
         <CatalogSection
           products={filteredProducts}
+          totalProductsCount={products.length}
+          loading={storeLoading}
+          categories={categories}
+          availableSizes={availableSizes}
+          enableRental={Boolean(storeData?.enable_rental)}
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
           selectedSize={selectedSize}
@@ -262,6 +360,7 @@ function VivazStorePage() {
 
       <ProductDetailModal
         product={activeProduct}
+        enableRental={Boolean(storeData?.enable_rental)}
         onClose={handleCloseProduct}
         onAddToCart={handleAddToCart}
       />
@@ -270,6 +369,7 @@ function VivazStorePage() {
         open={cartOpen}
         onOpenChange={setCartOpen}
         items={cart}
+        coupons={coupons}
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}
       />
