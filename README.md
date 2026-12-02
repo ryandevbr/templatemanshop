@@ -1,6 +1,14 @@
 # Vivaz — Streetwear & Moda Masculina (`templatemanshop`)
 
-Vitrine digital e catálogo interativo da loja **Vivaz** (Timóteo - MG), com estética dark streetwear, sacola integrada ao WhatsApp e Splash Screen cinematográfica exclusiva.
+Template multi-tenant de moda masculina e dark streetwear conectado ao **Supabase Central**, com sacola integrada ao WhatsApp, tema HSL dinâmico, painel administrativo completo (`/admin`) e Splash Screen cinematográfica reutilizável.
+
+## Variáveis de ambiente
+
+Copie `.env.example` para `.env` e preencha:
+
+- `VITE_STORE_SLUG`: identificador único da loja no Supabase Central (ex.: `vivaz`)
+- `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`: credenciais públicas do projeto Supabase Central
+- `GROQ_API_KEY` / `GEMINI_API_KEY` / `OPENROUTER_API_KEY` (opcionais, somente no servidor): preenchimento inteligente de produtos por IA no `/admin`
 
 ## Desenvolvimento local
 
@@ -14,10 +22,3 @@ npm run dev
 ```sh
 npm run build
 ```
-
-## Tecnologias
-
-- React 19 & TypeScript
-- TanStack Start / TanStack Router
-- Tailwind CSS v4
-- Vite 8
