@@ -193,6 +193,14 @@ export const MENSWEAR_SIZES = [
   "42",
   "43",
   "44",
+  "30ml",
+  "50ml",
+  "60ml",
+  "75ml",
+  "80ml",
+  "100ml",
+  "105ml",
+  "200ml",
 ] as const;
 
 export const PERFUMERY_SIZES = [
@@ -225,6 +233,14 @@ export const QUICK_SIZES = [
   "42",
   "43",
   "44",
+  "30ml",
+  "50ml",
+  "60ml",
+  "75ml",
+  "80ml",
+  "100ml",
+  "105ml",
+  "200ml",
 ] as const;
 
 export const SHOE_SIZES = [
@@ -251,6 +267,7 @@ const MENSWEAR_CATALOG_DEFAULTS: NicheCatalogDefaults = {
     "Polos & Manga Longa",
     "Conjuntos & Bermudas",
     "Tênis de Molas",
+    "Perfumes & Fragrâncias",
     "Bonés & Acessórios",
   ],
   materials: [
