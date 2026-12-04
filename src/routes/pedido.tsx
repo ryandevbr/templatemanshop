@@ -23,6 +23,17 @@ interface ProductDisplay {
   image: string;
 }
 
+interface SupabaseProductRow {
+  id?: string | number | null;
+  name?: string | null;
+  price?: number | string | null;
+  sale_price?: number | string | null;
+  is_on_sale?: boolean | null;
+  image_url?: string | null;
+  image?: string | null;
+  images?: unknown[] | null;
+}
+
 function OrderSummaryPage() {
   const searchParams = useMemo(() => {
     if (typeof window === "undefined") return new URLSearchParams();
@@ -64,13 +75,15 @@ function OrderSummaryPage() {
 
       const map: Record<string, ProductDisplay> = {};
 
-      // Preenche fallback local primeiro caso exista
       for (const fallback of INITIAL_PRODUCTS) {
         map[String(fallback.id)] = {
           id: String(fallback.id),
           name: fallback.name,
           price: Number(fallback.price) || 0,
-          image: Array.isArray(fallback.images) && fallback.images[0] ? String(fallback.images[0]) : "",
+          image:
+            Array.isArray(fallback.images) && fallback.images[0]
+              ? String(fallback.images[0])
+              : "",
         };
       }
 
@@ -80,23 +93,31 @@ function OrderSummaryPage() {
         if (supabase) {
           const { data, error } = await supabase
             .from("products")
-            .select("id, name, price, sale_price, is_on_sale, image_url, images")
+            .select("*")
             .eq("store_slug", ACTIVE_STORE_SLUG)
             .in("id", ids);
 
-          if (!error && Array.isArray(data)) {
-            for (const row of data) {
-              const effectivePrice =
-                row.is_on_sale && Number(row.sale_price) > 0
-                  ? Number(row.sale_price)
-                  : Number(row.price) || 0;
-              const image =
-                row.image_url ||
-                (Array.isArray(row.images) && row.images.length > 0 ? String(row.images[0]) : "");
+          if (error) {
+            console.error("Erro Supabase /pedido:", error);
+          } else if (Array.isArray(data)) {
+            for (const rawRow of data) {
+              const row = rawRow as SupabaseProductRow;
+              const rowId = String(row.id ?? "").trim();
+              if (!rowId) continue;
 
-              map[String(row.id)] = {
-                id: String(row.id),
-                name: String(row.name || `Produto #${row.id}`),
+              const salePrice = Number(row.sale_price ?? 0);
+              const basePrice = Number(row.price ?? 0);
+              const effectivePrice =
+                Boolean(row.is_on_sale) && salePrice > 0 ? salePrice : basePrice;
+
+              const imagesArr = Array.isArray(row.images) ? row.images : [];
+              const image =
+                String(row.image_url ?? row.image ?? "").trim() ||
+                (imagesArr.length > 0 ? String(imagesArr[0]).trim() : "");
+
+              map[rowId] = {
+                id: rowId,
+                name: String(row.name || `Produto #${rowId}`),
                 price: effectivePrice,
                 image,
               };
