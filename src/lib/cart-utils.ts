@@ -150,7 +150,7 @@ export function calculateCartTotals(
 export function buildVisualOrderUrl(params: {
   items: CartItem[];
   customerName: string;
-  deliveryLabel: string;
+  deliveryMethod: DeliveryMethod;
   total: number;
   notes?: string;
 }): string {
@@ -162,18 +162,24 @@ export function buildVisualOrderUrl(params: {
   const safeItems = Array.isArray(params.items) ? params.items : [];
   const itemsParam = safeItems
     .map((item) => {
-      const id = encodeURIComponent(String(item.productId || "").trim());
+      const fullId = String(item.productId || "").trim();
+      // Usa prefixo de 8 chars para UUIDs (36 chars) ou ID completo se for curto
+      const shortId = fullId.length === 36 ? fullId.slice(0, 8) : fullId;
       const qty = Math.max(1, Number(item.quantity) || 1);
-      const size = encodeURIComponent(String(item.size || "Único").trim());
-      return `${id}:${qty}:${size}`;
+      const rawSize = String(item.size || "U").trim();
+      const shortSize =
+        rawSize.toLowerCase() === "tamanho único" || rawSize.toLowerCase() === "único"
+          ? "U"
+          : rawSize.replace(/[~.]/g, "-");
+      return `${shortId}.${qty}.${shortSize}`;
     })
-    .filter((entry) => !entry.startsWith(":"))
-    .join(",");
+    .filter((entry) => !entry.startsWith("."))
+    .join("~");
 
   const search = new URLSearchParams({
-    itens: itemsParam,
+    i: itemsParam,
     c: params.customerName.trim() || "Cliente",
-    m: params.deliveryLabel,
+    m: params.deliveryMethod === "retirada" ? "retirada" : "entrega",
     t: params.total.toFixed(2),
   });
 
@@ -198,8 +204,11 @@ export function buildWhatsAppOrderUrl(params: {
   const ps = getPhysicalStore();
   const storeActive = hasActivePhysicalStore();
   const locationDetail = ps.neighborhood || ps.cityState || ps.address;
+  const effectiveDelivery: DeliveryMethod =
+    params.deliveryMethod === "retirada" && storeActive ? "retirada" : "entrega";
+
   const deliveryLabel =
-    params.deliveryMethod === "retirada" && storeActive
+    effectiveDelivery === "retirada"
       ? `Retirar na Loja${locationDetail ? ` (${locationDetail})` : ""}`
       : "Entrega";
 
@@ -233,7 +242,7 @@ export function buildWhatsAppOrderUrl(params: {
   const visualOrderUrl = buildVisualOrderUrl({
     items: params.items,
     customerName: params.customerName,
-    deliveryLabel,
+    deliveryMethod: effectiveDelivery,
     total,
     notes: params.notes,
   });

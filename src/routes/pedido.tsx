@@ -1,7 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowLeft, Check, PackageCheck, ShoppingBag } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { ACTIVE_STORE_SLUG, STORE_CONFIG } from "@/config/store.config";
+import {
+  ACTIVE_STORE_SLUG,
+  STORE_CONFIG,
+  getPhysicalStore,
+  hasActivePhysicalStore,
+} from "@/config/store.config";
 import { INITIAL_PRODUCTS } from "@/data/products";
 import { formatBRL } from "@/lib/cart-utils";
 import { supabase } from "@/lib/supabase";
@@ -34,31 +39,64 @@ interface SupabaseProductRow {
   images?: unknown[] | null;
 }
 
+function decodeSizeLabel(raw: string): string {
+  const clean = raw.trim();
+  if (!clean || clean === "U") return "Tamanho Único";
+  return clean;
+}
+
 function OrderSummaryPage() {
   const searchParams = useMemo(() => {
     if (typeof window === "undefined") return new URLSearchParams();
     return new URLSearchParams(window.location.search);
   }, []);
 
-  const rawItems = searchParams.get("itens") || "";
+  const compactItems = searchParams.get("i") || "";
+  const legacyItems = searchParams.get("itens") || "";
   const customerName = searchParams.get("c") || "Cliente";
-  const deliveryMode = searchParams.get("m") || "";
+  const rawMode = searchParams.get("m") || "";
   const notes = searchParams.get("obs") || "";
   const totalParam = searchParams.get("t") || "";
 
+  const deliveryMode = useMemo(() => {
+    if (rawMode === "retirada") {
+      const ps = getPhysicalStore();
+      const detail = ps.neighborhood || ps.cityState || ps.address;
+      return hasActivePhysicalStore() && detail ? `Retirar na Loja (${detail})` : "Retirar na Loja";
+    }
+    if (rawMode === "entrega") return "Entrega";
+    return rawMode;
+  }, [rawMode]);
+
   const parsedItems = useMemo<ParsedOrderItem[]>(() => {
-    if (!rawItems.trim()) return [];
-    return rawItems
-      .split(",")
-      .map((entry) => {
-        const [idPart, qtyPart, ...sizeParts] = entry.split(":");
-        const id = decodeURIComponent((idPart || "").trim());
-        const quantity = Math.max(1, Number(qtyPart) || 1);
-        const size = decodeURIComponent(sizeParts.join(":") || "Único").trim();
-        return { id, quantity, size };
-      })
-      .filter((item) => item.id !== "");
-  }, [rawItems]);
+    if (compactItems.trim()) {
+      return compactItems
+        .split("~")
+        .map((entry) => {
+          const [idPart, qtyPart, ...sizeParts] = entry.split(".");
+          const id = (idPart || "").trim();
+          const quantity = Math.max(1, Number(qtyPart) || 1);
+          const size = decodeSizeLabel(sizeParts.join("."));
+          return { id, quantity, size };
+        })
+        .filter((item) => item.id !== "");
+    }
+
+    if (legacyItems.trim()) {
+      return legacyItems
+        .split(",")
+        .map((entry) => {
+          const [idPart, qtyPart, ...sizeParts] = entry.split(":");
+          const id = decodeURIComponent((idPart || "").trim());
+          const quantity = Math.max(1, Number(qtyPart) || 1);
+          const size = decodeSizeLabel(decodeURIComponent(sizeParts.join(":")));
+          return { id, quantity, size };
+        })
+        .filter((item) => item.id !== "");
+    }
+
+    return [];
+  }, [compactItems, legacyItems]);
 
   const [productsMap, setProductsMap] = useState<Record<string, ProductDisplay>>({});
   const [loading, setLoading] = useState<boolean>(true);
@@ -75,8 +113,15 @@ function OrderSummaryPage() {
 
       const map: Record<string, ProductDisplay> = {};
 
+      const registerProduct = (prod: ProductDisplay) => {
+        map[prod.id] = prod;
+        if (prod.id.length >= 8) {
+          map[prod.id.slice(0, 8)] = prod;
+        }
+      };
+
       for (const fallback of INITIAL_PRODUCTS) {
-        map[String(fallback.id)] = {
+        registerProduct({
           id: String(fallback.id),
           name: fallback.name,
           price: Number(fallback.price) || 0,
@@ -84,18 +129,15 @@ function OrderSummaryPage() {
             Array.isArray(fallback.images) && fallback.images[0]
               ? String(fallback.images[0])
               : "",
-        };
+        });
       }
-
-      const ids = Array.from(new Set(parsedItems.map((i) => i.id)));
 
       try {
         if (supabase) {
           const { data, error } = await supabase
             .from("products")
             .select("*")
-            .eq("store_slug", ACTIVE_STORE_SLUG)
-            .in("id", ids);
+            .eq("store_slug", ACTIVE_STORE_SLUG);
 
           if (error) {
             console.error("Erro Supabase /pedido:", error);
@@ -115,12 +157,12 @@ function OrderSummaryPage() {
                 String(row.image_url ?? row.image ?? "").trim() ||
                 (imagesArr.length > 0 ? String(imagesArr[0]).trim() : "");
 
-              map[rowId] = {
+              registerProduct({
                 id: rowId,
                 name: String(row.name || `Produto #${rowId}`),
                 price: effectivePrice,
                 image,
-              };
+              });
             }
           }
         }
