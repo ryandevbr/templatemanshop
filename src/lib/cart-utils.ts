@@ -84,7 +84,9 @@ export function calculateCartTotals(
 ) {
   const safeItems = Array.isArray(items) ? items : [];
   const subtotal = Number(
-    safeItems.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 0), 0).toFixed(2),
+    safeItems
+      .reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 0), 0)
+      .toFixed(2),
   );
   const normalized = normalizeCode(couponCode);
 
@@ -145,6 +147,43 @@ export function calculateCartTotals(
   };
 }
 
+export function buildVisualOrderUrl(params: {
+  items: CartItem[];
+  customerName: string;
+  deliveryLabel: string;
+  total: number;
+  notes?: string;
+}): string {
+  const baseUrl =
+    typeof window !== "undefined" && window.location.origin
+      ? window.location.origin
+      : String(STORE_CONFIG?.siteUrl ?? "").replace(/\/+$/, "");
+
+  const safeItems = Array.isArray(params.items) ? params.items : [];
+  const itemsParam = safeItems
+    .map((item) => {
+      const id = encodeURIComponent(String(item.productId || "").trim());
+      const qty = Math.max(1, Number(item.quantity) || 1);
+      const size = encodeURIComponent(String(item.size || "Único").trim());
+      return `${id}:${qty}:${size}`;
+    })
+    .filter((entry) => !entry.startsWith(":"))
+    .join(",");
+
+  const search = new URLSearchParams({
+    itens: itemsParam,
+    c: params.customerName.trim() || "Cliente",
+    m: params.deliveryLabel,
+    t: params.total.toFixed(2),
+  });
+
+  if (params.notes?.trim()) {
+    search.set("obs", params.notes.trim());
+  }
+
+  return `${baseUrl}/pedido?${search.toString()}`;
+}
+
 export function buildWhatsAppOrderUrl(params: {
   items: CartItem[];
   customerName: string;
@@ -159,16 +198,16 @@ export function buildWhatsAppOrderUrl(params: {
   const ps = getPhysicalStore();
   const storeActive = hasActivePhysicalStore();
   const locationDetail = ps.neighborhood || ps.cityState || ps.address;
+  const deliveryLabel =
+    params.deliveryMethod === "retirada" && storeActive
+      ? `Retirar na Loja${locationDetail ? ` (${locationDetail})` : ""}`
+      : "Entrega";
 
   const lines: string[] = [
     `*NOVO PEDIDO — ${String(STORE_CONFIG?.name ?? "LOJA").toUpperCase()}*`,
     "",
     `*Cliente:* ${params.customerName.trim()}`,
-    `*Modalidade:* ${
-      params.deliveryMethod === "retirada" && storeActive
-        ? `Retirar na Loja${locationDetail ? ` (${locationDetail})` : ""}`
-        : "Entrega"
-    }`,
+    `*Modalidade:* ${deliveryLabel}`,
     "",
     "*Peças selecionadas:*",
     ...(Array.isArray(params.items) ? params.items : []).map(
@@ -180,7 +219,9 @@ export function buildWhatsAppOrderUrl(params: {
   ];
 
   if (couponApplied) {
-    lines.push(`*Cupom (${appliedCode}${couponLabel ? ` - ${couponLabel}` : ""}):* -${formatBRL(discount)}`);
+    lines.push(
+      `*Cupom (${appliedCode}${couponLabel ? ` - ${couponLabel}` : ""}):* -${formatBRL(discount)}`,
+    );
   }
 
   lines.push(`*Total:* ${formatBRL(total)}`);
@@ -188,6 +229,16 @@ export function buildWhatsAppOrderUrl(params: {
   if (params.notes.trim()) {
     lines.push("", `*Observação:* ${params.notes.trim()}`);
   }
+
+  const visualOrderUrl = buildVisualOrderUrl({
+    items: params.items,
+    customerName: params.customerName,
+    deliveryLabel,
+    total,
+    notes: params.notes,
+  });
+
+  lines.push("", "📸 *Ver pedido com fotos para separar:*", visualOrderUrl);
 
   return getWhatsappUrl(lines.join("\n"));
 }

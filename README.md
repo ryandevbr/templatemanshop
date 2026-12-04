@@ -22,3 +22,149 @@ npm run dev
 ```sh
 npm run build
 ```
+
+```
+templatemanshop
+├─ .prettierignore
+├─ .prettierrc
+├─ bunfig.toml
+├─ components.json
+├─ eslint.config.js
+├─ package-lock.json
+├─ package.json
+├─ public
+│  ├─ favicon.png
+│  ├─ og-image.jpg
+│  └─ robots.txt
+├─ README.md
+├─ src
+│  ├─ assets
+│  │  ├─ hero-vivaz.jpg
+│  │  ├─ prod-mizuno-ls.jpg
+│  │  ├─ prod-nike-metallic.jpg
+│  │  ├─ prod-polo-lacoste.jpg
+│  │  ├─ prod-tee-livrou.jpg
+│  │  ├─ prod-tee-mae.jpg
+│  │  └─ prod-tommy-white.jpg
+│  ├─ components
+│  │  ├─ admin
+│  │  │  ├─ AdminLoginForm.tsx
+│  │  │  ├─ BulkPromoPanel.tsx
+│  │  │  ├─ CatalogPdfModal.tsx
+│  │  │  ├─ StoreBrandLogo.tsx
+│  │  │  └─ StoryCardModal.tsx
+│  │  ├─ admin-panel.tsx
+│  │  ├─ batch-import-dialog.tsx
+│  │  ├─ ui
+│  │  │  ├─ accordion.tsx
+│  │  │  ├─ alert-dialog.tsx
+│  │  │  ├─ alert.tsx
+│  │  │  ├─ aspect-ratio.tsx
+│  │  │  ├─ avatar.tsx
+│  │  │  ├─ badge.tsx
+│  │  │  ├─ breadcrumb.tsx
+│  │  │  ├─ button.tsx
+│  │  │  ├─ calendar.tsx
+│  │  │  ├─ card.tsx
+│  │  │  ├─ carousel.tsx
+│  │  │  ├─ chart.tsx
+│  │  │  ├─ checkbox.tsx
+│  │  │  ├─ collapsible.tsx
+│  │  │  ├─ command.tsx
+│  │  │  ├─ context-menu.tsx
+│  │  │  ├─ dialog.tsx
+│  │  │  ├─ drawer.tsx
+│  │  │  ├─ dropdown-menu.tsx
+│  │  │  ├─ form.tsx
+│  │  │  ├─ hover-card.tsx
+│  │  │  ├─ input-otp.tsx
+│  │  │  ├─ input.tsx
+│  │  │  ├─ label.tsx
+│  │  │  ├─ menubar.tsx
+│  │  │  ├─ navigation-menu.tsx
+│  │  │  ├─ pagination.tsx
+│  │  │  ├─ popover.tsx
+│  │  │  ├─ progress.tsx
+│  │  │  ├─ radio-group.tsx
+│  │  │  ├─ resizable.tsx
+│  │  │  ├─ scroll-area.tsx
+│  │  │  ├─ select.tsx
+│  │  │  ├─ separator.tsx
+│  │  │  ├─ sheet.tsx
+│  │  │  ├─ sidebar.tsx
+│  │  │  ├─ skeleton.tsx
+│  │  │  ├─ slider.tsx
+│  │  │  ├─ sonner.tsx
+│  │  │  ├─ switch.tsx
+│  │  │  ├─ table.tsx
+│  │  │  ├─ tabs.tsx
+│  │  │  ├─ textarea.tsx
+│  │  │  ├─ toggle-group.tsx
+│  │  │  ├─ toggle.tsx
+│  │  │  └─ tooltip.tsx
+│  │  ├─ vivaz
+│  │  │  ├─ CartDrawer.tsx
+│  │  │  ├─ CatalogSection.tsx
+│  │  │  ├─ Footer.tsx
+│  │  │  ├─ Header.tsx
+│  │  │  ├─ HeroSection.tsx
+│  │  │  ├─ PhysicalStoreSection.tsx
+│  │  │  └─ ProductDetailModal.tsx
+│  │  └─ VivazSplashScreen.tsx
+│  ├─ config
+│  │  └─ store.config.ts
+│  ├─ data
+│  │  ├─ admin-defaults.ts
+│  │  └─ products.ts
+│  ├─ hooks
+│  │  └─ use-mobile.tsx
+│  ├─ lib
+│  │  ├─ auth-context.tsx
+│  │  ├─ batch-retry.ts
+│  │  ├─ cart-utils.ts
+│  │  ├─ normalize-image.ts
+│  │  ├─ store-theme.ts
+│  │  ├─ supabase.ts
+│  │  ├─ tenant-auth.ts
+│  │  └─ utils.ts
+│  ├─ router.tsx
+│  ├─ routes
+│  │  ├─ admin.tsx
+│  │  ├─ api
+│  │  │  └─ analyze-product.ts
+│  │  ├─ index.tsx
+│  │  ├─ login.tsx
+│  │  ├─ OrderSummary.tsx
+│  │  ├─ README.md
+│  │  └─ __root.tsx
+│  ├─ routeTree.gen.ts
+│  ├─ server
+│  │  └─ analyze-product.server.ts
+│  ├─ services
+│  │  ├─ aiProductService.ts
+│  │  ├─ authService.ts
+│  │  ├─ catalogOptionsService.ts
+│  │  ├─ couponService.ts
+│  │  ├─ storageService.ts
+│  │  └─ storeService.ts
+│  ├─ start.ts
+│  ├─ styles.css
+│  ├─ test
+│  │  ├─ app-routing.test.tsx
+│  │  ├─ cart-utils.test.ts
+│  │  ├─ multi-tenant.test.tsx
+│  │  └─ setup.ts
+│  ├─ types
+│  │  └─ index.ts
+│  ├─ utils
+│  │  ├─ generateCatalogPdf.ts
+│  │  ├─ generateStoryCard.ts
+│  │  ├─ imageCompressor.ts
+│  │  └─ productStatus.ts
+│  └─ vite-env.d.ts
+├─ tsconfig.json
+├─ vercel.json
+├─ vite.config.ts
+└─ vitest.config.ts
+
+```

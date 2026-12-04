@@ -51,9 +51,13 @@ export function VivazSplashScreen() {
     pathname.startsWith("/admin/") ||
     pathname === "/login" ||
     pathname.startsWith("/login/") ||
+    pathname === "/pedido" ||
+    pathname.startsWith("/pedido/") ||
+
     (typeof window !== "undefined" &&
       (window.location.pathname.startsWith("/admin") ||
-        window.location.pathname.startsWith("/login")));
+        window.location.pathname.startsWith("/login") ||
+        window.location.pathname.startsWith("/pedido")));
 
   const [visible, setVisible] = useState<boolean>(() => !isExcludedRoute);
   const [stage, setStage] = useState<SplashStage>("hidden");
